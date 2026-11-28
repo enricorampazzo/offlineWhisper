@@ -1,9 +1,11 @@
-import { loadModel, unloadWhisper, isModelCached, transcribe, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY } from './transformer.js';
+import { loadTranscriberModel, unloadTranscriberModel, isModelCached, transcribe, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY } from './transcription.js';
+import { recordAudio, stopRecording } from './mic.js';
 import { srtToPlainText } from './srt-utils.js';
 import { downloadICS } from './ics-utils.js';
 import { loadLLMModelWithFallback, getLLMModelToLoad, isLLMModelCached, query, LLM_MODEL_LOADING_STATE_KEY } from './llm.js';
 import { fileTypeFromBlob } from 'https://esm.sh/file-type@19';
 import { t, changeLanguage, currentLanguage } from './i18n.js';
+import { WHISPER_LANGUAGES } from './whisper-languages.js';
 
 function isDeviceLostError(err) {
     return err?.message?.includes('Device') && err?.message?.includes('lost');
@@ -33,6 +35,17 @@ function applyTranslations() {
         }
     });
     document.getElementById('language-select').value = currentLanguage();
+
+    document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
+        const text = t(el.dataset.i18nTooltip);
+        el.setAttribute('title', text);
+        const existing = bootstrap.Tooltip.getInstance(el);
+        if (existing) {
+            existing.setContent({ '.tooltip-inner': text });
+        } else {
+            new bootstrap.Tooltip(el);
+        }
+    });
 }
 
 async function extractTasks() {
@@ -52,7 +65,7 @@ async function extractTasks() {
             return;
         }
 
-        await unloadWhisper();
+        await unloadTranscriberModel();
 
         const progressWrapper = document.getElementById('model-download');
         const progressBar = document.getElementById('download-progress-bar');
@@ -129,8 +142,62 @@ async function extractTasks() {
     }
 }
 
+function populateLanguageSelect(id) {
+    const select = document.getElementById(id);
+    const preserved = select.options.length > 0 ? select.value : null;
+
+    select.innerHTML = '';
+
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = t('audio_language_autodetect');
+    select.appendChild(autoOpt);
+
+    const locale = currentLanguage();
+    const displayNames = new Intl.DisplayNames([locale], { type: 'language' });
+
+    let matched = false;
+    WHISPER_LANGUAGES.forEach(({ code, name }) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        try {
+            const localized = displayNames.of(code);
+            opt.textContent = (localized && localized !== code) ? localized : name;
+        } catch {
+            opt.textContent = name;
+        }
+        select.appendChild(opt);
+        if (code === locale) matched = true;
+    });
+
+    select.value = preserved ?? (matched ? locale : '');
+}
+
+function repopulateLanguageSelects() {
+    ['file-language-select', 'mic-language-select'].forEach(id => {
+        const select = document.getElementById(id);
+        if (select && select.options.length > 0) populateLanguageSelect(id);
+    });
+}
+
 function showFilePicker(webgpuAvailable) {
     document.getElementById('file-picker').classList.remove('d-none');
+
+    populateLanguageSelect('file-language-select');
+    populateLanguageSelect('mic-language-select');
+
+    const fileSelect = document.getElementById('file-language-select');
+    const micSelect = document.getElementById('mic-language-select');
+    fileSelect.addEventListener('change', () => { micSelect.value = fileSelect.value; });
+    micSelect.addEventListener('change', () => { fileSelect.value = micSelect.value; });
+
+    document.getElementById('mic-btn').addEventListener('click', () => {
+        if (document.getElementById('mic-btn').classList.contains('btn-danger')) {
+            stopRecording();
+        } else {
+            startMicFlow();
+        }
+    });
 
     document.getElementById('audio-file').addEventListener('change', (e) => {
         const hasFile = e.target.files.length > 0;
@@ -150,16 +217,17 @@ async function inspect() {
     const file = document.getElementById('audio-file').files[0];
     if (!file) return;
 
+    const language = document.getElementById('file-language-select').value || null;
     const type = await fileTypeFromBlob(file);
 
     if (type?.mime.startsWith('video/')) {
-        return extractAudioTrack(file);
+        return extractAudioTrack(file, language);
     }
 
-    return onTranscribe(file);
+    return onTranscribe(file, language);
 }
 
-async function extractAudioTrack(file) {
+async function extractAudioTrack(file, language = null) {
     const transcribeBtn = document.getElementById('transcribe-btn');
     transcribeBtn.disabled = true;
     transcribeBtn.textContent = t('extracting_audio');
@@ -181,10 +249,10 @@ async function extractAudioTrack(file) {
     const data = await ffmpeg.readFile('output.mp3');
     const mp3File = new File([data], file.name.replace(/\.[^.]+$/, '.mp3'), { type: 'audio/mpeg' });
 
-    await onTranscribe(mp3File);
+    await onTranscribe(mp3File, language);
 }
 
-async function onTranscribe(file) {
+async function onTranscribe(file, language = null) {
     if (!file) {
         file = document.getElementById('audio-file').files[0];
     }
@@ -239,7 +307,7 @@ async function onTranscribe(file) {
         const deviceLost = deviceLostRace();
         try {
             return await Promise.race([
-                transcribe(url, null, undefined, onChunk(duration)),
+                transcribe(url, null, undefined, onChunk(duration), language),
                 deviceLost.promise,
             ]);
         } finally {
@@ -297,6 +365,125 @@ async function onTranscribe(file) {
 
 let lastTranscriptionText = null;
 let webgpuAvailable = false;
+let recordingTimer = null;
+let recordingSeconds = 0;
+
+function setMicBtnReady() {
+    const micBtn = document.getElementById('mic-btn');
+    micBtn.disabled = false;
+    micBtn.classList.replace('btn-danger', 'btn-outline-danger');
+    micBtn.innerHTML = `<i class="bi bi-mic me-1"></i><span>${t('mic_btn_start')}</span>`;
+}
+
+function setMicBtnRecording() {
+    const micBtn = document.getElementById('mic-btn');
+    micBtn.classList.replace('btn-outline-danger', 'btn-danger');
+    micBtn.innerHTML = `<i class="bi bi-stop-circle me-1"></i><span>${t('mic_btn_stop')}</span>`;
+}
+
+function setMicBtnProcessing() {
+    const micBtn = document.getElementById('mic-btn');
+    micBtn.disabled = true;
+    micBtn.innerHTML = `<i class="bi bi-hourglass-split me-1"></i><span>${t('mic_btn_processing')}</span>`;
+}
+
+function startRecordingTimer() {
+    recordingSeconds = 0;
+    const micTimerText = document.getElementById('mic-timer-text');
+    const micTimer = document.getElementById('mic-timer');
+    micTimerText.textContent = '0:00';
+    micTimer.classList.remove('d-none');
+    recordingTimer = setInterval(() => {
+        recordingSeconds++;
+        const m = Math.floor(recordingSeconds / 60);
+        const s = recordingSeconds % 60;
+        micTimerText.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    }, 1000);
+}
+
+function stopRecordingTimer() {
+    clearInterval(recordingTimer);
+    document.getElementById('mic-timer').classList.add('d-none');
+}
+
+function showMicReview(file) {
+    document.getElementById('mic-btn-section').classList.add('d-none');
+    document.getElementById('mic-review').classList.remove('d-none');
+
+    const audio = new Audio(URL.createObjectURL(file));
+    const playBtn = document.getElementById('mic-play-btn');
+
+    function resetPlayBtn() {
+        playBtn.innerHTML = `<i class="bi bi-play-fill me-1"></i>${t('mic_play_btn')}`;
+    }
+
+    function dismissReview() {
+        audio.pause();
+        URL.revokeObjectURL(audio.src);
+        document.getElementById('mic-review').classList.add('d-none');
+        document.getElementById('mic-btn-section').classList.remove('d-none');
+        resetPlayBtn();
+    }
+
+    resetPlayBtn();
+    audio.addEventListener('ended', resetPlayBtn);
+
+    playBtn.addEventListener('click', () => {
+        if (audio.paused) {
+            audio.play();
+            playBtn.innerHTML = `<i class="bi bi-pause-fill me-1"></i>${t('mic_pause_btn')}`;
+        } else {
+            audio.pause();
+            resetPlayBtn();
+        }
+    });
+
+    document.getElementById('mic-transcribe-btn').addEventListener('click', async () => {
+        const language = document.getElementById('mic-language-select').value || null;
+        dismissReview();
+        setMicBtnProcessing();
+        try {
+            await onTranscribe(file, language);
+        } finally {
+            setMicBtnReady();
+        }
+    }, { once: true });
+
+    document.getElementById('mic-download-btn').addEventListener('click', () => {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `recording-${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+        dismissReview();
+    }, { once: true });
+
+    document.getElementById('mic-discard-btn').addEventListener('click', () => {
+        dismissReview();
+    }, { once: true });
+}
+
+async function startMicFlow() {
+    try {
+        await recordAudio({
+            onStop: (blob) => {
+                stopRecordingTimer();
+                const file = new File([blob], 'recording.webm', { type: blob.type });
+                showMicReview(file);
+            }
+        });
+        setMicBtnRecording();
+        startRecordingTimer();
+    } catch {
+        const modal = new bootstrap.Modal(document.getElementById('mic-permission-modal'));
+        document.getElementById('mic-permission-retry').onclick = () => {
+            modal.hide();
+            startMicFlow();
+        };
+        modal.show();
+    }
+}
 
 const LOAD_TIMEOUT_MS = 60_000;
 
@@ -306,7 +493,7 @@ async function loadModelWithFallback(modelName) {
     );
 
     try {
-        let v =  await Promise.race([loadModel(null, modelName), timeout]);
+        let v =  await Promise.race([loadTranscriberModel(null, modelName), timeout]);
         localStorage.removeItem(MODEL_LOADING_STATE_KEY);
         return v;
     } catch (err) {
@@ -419,6 +606,7 @@ function init() {
     document.getElementById('language-select').addEventListener('change', async (e) => {
         await changeLanguage(e.target.value);
         applyTranslations();
+        repopulateLanguageSelects();
     });
 }
 

@@ -39,5 +39,22 @@
     "tasks_col_location": "Luogo",
     "tasks_none_found": "Nessuna attività o evento trovato.",
     "add_to_calendar": "Aggiungi al calendario",
-    "add_to_calendar_warning": "⚠ Aggiungi al calendario — data da verificare"
+    "add_to_calendar_warning": "⚠ Aggiungi al calendario — data da verificare",
+    "mic_btn_start": "Registra dal microfono",
+    "mic_btn_stop": "Interrompi registrazione",
+    "mic_btn_processing": "Elaborazione...",
+    "mic_or_divider": "oppure seleziona un file",
+    "mic_review_label": "Registrazione completata. Cosa vuoi fare?",
+    "audio_language_label": "Lingua audio",
+    "audio_language_autodetect": "Rilevamento automatico",
+    "audio_language_tooltip": "L'IA può rilevare automaticamente la lingua dell'audio, ma potrebbe non riuscirci su registrazioni brevi o rumorose. Impostare la lingua esplicitamente garantisce risultati più accurati.",
+    "mic_play_btn": "Riproduci",
+    "mic_pause_btn": "Pausa",
+    "mic_transcribe_btn": "Trascrivi",
+    "mic_download_btn": "Scarica",
+    "mic_discard_btn": "Scarta",
+    "mic_permission_title": "Accesso al microfono richiesto",
+    "mic_permission_body": "Per registrare è necessario l'accesso al microfono. Consenti l'accesso quando richiesto dal browser.",
+    "mic_permission_ok": "OK",
+    "mic_permission_retry": "Riprova"
 }

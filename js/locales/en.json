@@ -39,5 +39,22 @@
     "tasks_col_location": "Location",
     "tasks_none_found": "No tasks or events found.",
     "add_to_calendar": "Add to calendar",
-    "add_to_calendar_warning": "⚠ Add to calendar — date needs review"
+    "add_to_calendar_warning": "⚠ Add to calendar — date needs review",
+    "mic_btn_start": "Record from microphone",
+    "mic_btn_stop": "Stop recording",
+    "mic_btn_processing": "Processing...",
+    "mic_or_divider": "or select a file",
+    "mic_review_label": "Recording complete. What would you like to do?",
+    "audio_language_label": "Audio language",
+    "audio_language_autodetect": "Auto-detect",
+    "audio_language_tooltip": "AI can detect the audio language automatically, but may fail on short or noisy recordings. Setting the language explicitly gives more accurate results.",
+    "mic_play_btn": "Play",
+    "mic_pause_btn": "Pause",
+    "mic_transcribe_btn": "Transcribe",
+    "mic_download_btn": "Download",
+    "mic_discard_btn": "Discard",
+    "mic_permission_title": "Microphone access required",
+    "mic_permission_body": "Recording requires microphone access. Please allow it when prompted by your browser.",
+    "mic_permission_ok": "OK",
+    "mic_permission_retry": "Try Again"
 }

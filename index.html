@@ -40,6 +40,23 @@
         </div>
     </div>
 
+    <div class="modal fade" id="mic-permission-modal" tabindex="-1" aria-labelledby="mic-permission-label" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mic-permission-label" data-i18n="mic_permission_title">Microphone access required</h5>
+                </div>
+                <div class="modal-body">
+                    <p data-i18n="mic_permission_body">Recording requires microphone access. Please allow it when prompted by your browser.</p>
+                </div>
+                <div class="modal-footer">
+                    <button id="mic-permission-ok" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="mic_permission_ok">OK</button>
+                    <button id="mic-permission-retry" class="btn btn-primary" data-i18n="mic_permission_retry">Try Again</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="wifi-warning" tabindex="-1" aria-labelledby="wifi-warning-label" aria-modal="true" role="dialog">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -98,8 +115,46 @@
         </div>
 
         <div id="file-picker" class="d-none">
-            <label for="audio-file" class="form-label" data-i18n="file_label">Please select the file to transcribe</label>
-            <input type="file" id="audio-file" class="form-control" accept="audio/*,video/*">
+            <div id="mic-btn-section" class="mb-3">
+                <button id="mic-btn" class="btn btn-outline-danger">
+                    <i class="bi bi-mic me-1"></i><span data-i18n="mic_btn_start">Record from microphone</span>
+                </button>
+                <div id="mic-timer" class="d-none text-muted small mt-1" aria-live="polite">
+                    <i class="bi bi-record-fill text-danger me-1"></i><span id="mic-timer-text">0:00</span>
+                </div>
+            </div>
+            <div id="mic-review" class="d-none mb-3">
+                <p class="text-muted small mb-2" data-i18n="mic_review_label">Recording complete. What would you like to do?</p>
+                <div class="mb-2">
+                    <div class="d-flex align-items-center gap-1 mb-1">
+                        <label for="mic-language-select" class="form-label small mb-0" data-i18n="audio_language_label">Audio language</label>
+                        <i class="bi bi-question-circle text-muted small" data-bs-toggle="tooltip" data-bs-placement="top" data-i18n-tooltip="audio_language_tooltip" style="cursor:help;"></i>
+                    </div>
+                    <select id="mic-language-select" class="form-select form-select-sm w-auto"></select>
+                </div>
+                <button id="mic-play-btn" class="btn btn-outline-secondary me-2"><i class="bi bi-play-fill me-1"></i><span data-i18n="mic_play_btn">Play</span></button>
+                <button id="mic-transcribe-btn" class="btn btn-primary me-2"><i class="bi bi-file-earmark-text me-1"></i><span data-i18n="mic_transcribe_btn">Transcribe</span></button>
+                <button id="mic-download-btn" class="btn btn-outline-primary me-2"><i class="bi bi-download me-1"></i><span data-i18n="mic_download_btn">Download</span></button>
+                <button id="mic-discard-btn" class="btn btn-outline-secondary"><i class="bi bi-trash me-1"></i><span data-i18n="mic_discard_btn">Discard</span></button>
+            </div>
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <hr class="flex-grow-1 m-0">
+                <span class="text-muted small" data-i18n="mic_or_divider">or select a file</span>
+                <hr class="flex-grow-1 m-0">
+            </div>
+            <div class="row g-2 align-items-end">
+                <div class="col">
+                    <label for="audio-file" class="form-label" data-i18n="file_label">Please select the file to transcribe</label>
+                    <input type="file" id="audio-file" class="form-control" accept="audio/*,video/*">
+                </div>
+                <div class="col-auto">
+                    <div class="d-flex align-items-center gap-1 mb-1">
+                        <label for="file-language-select" class="form-label mb-0" data-i18n="audio_language_label">Audio language</label>
+                        <i class="bi bi-question-circle text-muted small" data-bs-toggle="tooltip" data-bs-placement="top" data-i18n-tooltip="audio_language_tooltip" style="cursor:help;"></i>
+                    </div>
+                    <select id="file-language-select" class="form-select"></select>
+                </div>
+            </div>
             <button id="transcribe-btn" class="btn btn-primary mt-3 d-none" data-i18n="transcribe_btn">Transcribe</button>
             <a id="download-btn" class="btn btn-success mt-3 d-none" data-i18n="download_btn">Download transcription</a>
 

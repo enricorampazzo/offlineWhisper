@@ -36,7 +36,7 @@ function updateProgressBar(progress) {
     }
 }
 
-async function loadModel(onProgress, modelName) {
+async function loadTranscriberModel(onProgress, modelName) {
     if (transcriber) return transcriber;
     localStorage.setItem(MODEL_LOADING_STATE_KEY, modelName);
     const device = (await supportsWebGPU()) ? 'webgpu' : 'wasm';
@@ -61,12 +61,15 @@ async function loadModel(onProgress, modelName) {
     return transcriber;
 }
 
-async function transcribe(audioData, onProgress, modelName, onChunk) {
-    let model = await loadModel(onProgress, modelName);
+async function transcribe(audioData, onProgress, modelName, onChunk, language = null) {
+    let model = await loadTranscriberModel(onProgress, modelName);
     const result = await model(audioData, {
         chunk_length_s: 30,
         stride_length_s: 5,
         return_timestamps: true,
+        task: 'transcribe',
+        forced_decoder_ids: null,
+        language,
         chunk_callback: onChunk,
     });
     return toSRT(result.chunks);
@@ -96,10 +99,10 @@ async function getModelToLoad() {
     return MODELS[indexOf + 1];
 }
 
-async function unloadWhisper() {
+async function unloadTranscriberModel() {
     if (!transcriber) return;
     try { await transcriber.model?.dispose?.(); } catch (_) { /* device may already be lost */ }
     transcriber = null;
 }
 
-export { loadModel, unloadWhisper, transcribe, isModelCached, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY };
+export { loadTranscriberModel, unloadTranscriberModel, transcribe, isModelCached, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY };
