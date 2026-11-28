@@ -13,6 +13,7 @@ await i18next
         fallbackLng: 'en',
         supportedLngs: ['en', 'it', 'el'],
         load: 'languageOnly',
+        interpolation: { escapeValue: false },
         resources: {
             en: { translation: en },
             it: { translation: it },
