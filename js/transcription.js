@@ -1,6 +1,7 @@
 import { pipeline, env } from '/js/lib/huggingface_transformers/transformers.min.js';
 import { supportsWebGPU } from './device-utils.js';
 import { toSRT } from './srt-utils.js';
+import {WhisperTextStreamer} from "./lib/huggingface_transformers/transformers.js";
 
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
@@ -61,13 +62,15 @@ async function loadTranscriberModel(onProgress, modelName) {
     return transcriber;
 }
 
-async function transcribe(audioData, onProgress, modelName, language = null) {
-    let model = await loadTranscriberModel(onProgress, modelName);
+async function transcribe(audioData, onTranscriptionProgress, language = null) {
+    let model = await loadTranscriberModel();
+    let streamer = new WhisperTextStreamer(model.tokenizer, {skip_prompt: true, callback_function: onTranscriptionProgress})
     const result = await model(audioData, {
         chunk_length_s: 30,
         stride_length_s: 5,
         return_timestamps: true,
         task: 'transcribe',
+        streamer,
         ...(language ? { language } : {}),
     });
     return toSRT(result.chunks);

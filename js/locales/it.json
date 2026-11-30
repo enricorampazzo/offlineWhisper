@@ -56,5 +56,7 @@
     "mic_permission_body": "Per registrare è necessario l'accesso al microfono. Consenti l'accesso quando richiesto dal browser.",
     "mic_permission_ok": "OK",
     "mic_permission_retry": "Riprova",
-    "select_language_toast": "Seleziona una lingua audio prima di trascrivere."
+    "select_language_toast": "Seleziona una lingua audio prima di trascrivere.",
+    "live_transcription_label": "Trascrizione in tempo reale",
+    "mic_review_title": "Registrazione pronta"
 }

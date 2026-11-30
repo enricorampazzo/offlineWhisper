@@ -56,5 +56,7 @@
     "mic_permission_body": "Recording requires microphone access. Please allow it when prompted by your browser.",
     "mic_permission_ok": "OK",
     "mic_permission_retry": "Try Again",
-    "select_language_toast": "Please select an audio language before transcribing."
+    "select_language_toast": "Please select an audio language before transcribing.",
+    "live_transcription_label": "Live transcription",
+    "mic_review_title": "Recording ready"
 }

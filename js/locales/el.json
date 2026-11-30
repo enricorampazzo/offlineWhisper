@@ -56,5 +56,7 @@
     "mic_permission_body": "Η εγγραφή απαιτεί πρόσβαση στο μικρόφωνο. Επιτρέψτε την πρόσβαση όταν σας ζητηθεί από τον περιηγητή.",
     "mic_permission_ok": "ΟΚ",
     "mic_permission_retry": "Δοκιμάστε ξανά",
-    "select_language_toast": "Επιλέξτε γλώσσα ήχου πριν από τη μεταγραφή."
+    "select_language_toast": "Επιλέξτε γλώσσα ήχου πριν από τη μεταγραφή.",
+    "live_transcription_label": "Ζωντανή μεταγραφή",
+    "mic_review_title": "Εγγραφή έτοιμη"
 }

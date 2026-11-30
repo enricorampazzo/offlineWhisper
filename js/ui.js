@@ -7,6 +7,8 @@ import { fileTypeFromBlob } from './lib/file-type/file-type.js';
 import { t, changeLanguage, currentLanguage } from './i18n.js';
 import { WHISPER_LANGUAGES } from './whisper-languages.js';
 
+let tokenTranscribed = 0;
+
 function isDeviceLostError(err) {
     return err?.message?.includes('Device') && err?.message?.includes('lost');
 }
@@ -60,7 +62,7 @@ async function extractTasks() {
         const progressBar = document.getElementById('download-progress-bar');
         document.getElementById('download-label').textContent = t('downloading_llm');
         progressWrapper.classList.remove('d-none');
-        progressBar.classList.add('progress-bar-animated');
+        // progressBar.classList.add('progress-bar-animated');
 
         await loadLLMModelWithFallback(modelName, (progress) => {
             const pct = Math.round((progress.progress ?? 0) * 100);
@@ -269,6 +271,7 @@ function showFilePicker(webgpuAvailable) {
         updateTranscribeBtn();
         document.getElementById('download-btn').classList.add('d-none');
         document.getElementById('extract-tasks-section').classList.add('d-none');
+        hideLiveTranscription();
     });
 
     fileSelect.addEventListener('change', () => updateTranscribeBtn());
@@ -363,12 +366,12 @@ function hideTranscriptionProgress() {
     document.getElementById('model-download').classList.add('d-none');
 }
 
-async function runTranscription(url, language) {
+async function runTranscription(url, language, onTranscriptionProgress) {
     await showTranscriptionProgress(url);
     const deviceLost = deviceLostRace();
     try {
         return await Promise.race([
-            transcribe(url, null, undefined, language),
+            transcribe(url, onTranscriptionProgress, language),
             deviceLost.promise,
         ]);
     } finally {
@@ -376,7 +379,25 @@ async function runTranscription(url, language) {
     }
 }
 
+function updateTranscriptionProgress(text) {
+    const ta = document.getElementById('live-transcription-text');
+    ta.value += text;
+    ta.scrollTop = ta.scrollHeight;
+}
+
+function showLiveTranscription() {
+    const el = document.getElementById('live-transcription');
+    document.getElementById('live-transcription-text').value = '';
+    el.classList.remove('d-none');
+}
+
+function hideLiveTranscription() {
+    document.getElementById('live-transcription').classList.add('d-none');
+}
+
 async function onTranscribe(file, language = null) {
+    tokenTranscribed = 0;
+    showLiveTranscription();
     document.getElementById('download-btn').classList.add('d-none');
     if (!file) {
         file = document.getElementById('audio-file').files[0];
@@ -392,11 +413,11 @@ async function onTranscribe(file, language = null) {
     let srt;
     const blobUrl = URL.createObjectURL(file);
     try {
-        srt = await runTranscription(blobUrl, language);
+        srt = await runTranscription(blobUrl, language, updateTranscriptionProgress);
     } catch (err) {
         if (!isDeviceLostError(err)) throw err;
 
-        await unloadWhisper();
+        await unloadTranscriberModel();
         const failedModel = localStorage.getItem(MODEL_LAST_SUCCESS_KEY);
         if (failedModel) localStorage.setItem(MODEL_LOADING_STATE_KEY, failedModel);
 
@@ -408,13 +429,14 @@ async function onTranscribe(file, language = null) {
         await loadModelWithFallback(nextModel);
         document.getElementById('model-loading').classList.add('d-none');
 
-        srt = await runTranscription(blobUrl, language);
+        srt = await runTranscription(blobUrl, language, updateTranscriptionProgress);
     } finally {
         hideTranscriptionProgress();
         URL.revokeObjectURL(blobUrl);
         transcribeBtn.disabled = false;
         transcribeBtn.textContent = t('transcribe_btn');
         document.getElementById('mic-btn').disabled = false;
+        tokenTranscribed = 0;
     }
 
     const blob = new Blob([srt], { type: 'text/plain' });
@@ -481,8 +503,7 @@ function stopRecordingTimer() {
 }
 
 function showMicReview(file) {
-    document.getElementById('mic-btn-section').classList.add('d-none');
-    document.getElementById('mic-review').classList.remove('d-none');
+    const modal = new bootstrap.Modal(document.getElementById('mic-review'));
 
     const audio = new Audio(URL.createObjectURL(file));
     const playBtn = document.getElementById('mic-play-btn');
@@ -494,12 +515,12 @@ function showMicReview(file) {
     function dismissReview() {
         audio.pause();
         URL.revokeObjectURL(audio.src);
-        document.getElementById('mic-review').classList.add('d-none');
-        document.getElementById('mic-btn-section').classList.remove('d-none');
+        modal.hide();
         resetPlayBtn();
+        hideLiveTranscription();
+        setMicBtnReady();
     }
 
-    resetPlayBtn();
     audio.addEventListener('ended', resetPlayBtn);
 
     playBtn.addEventListener('click', () => {
@@ -537,6 +558,9 @@ function showMicReview(file) {
     document.getElementById('mic-discard-btn').addEventListener('click', () => {
         dismissReview();
     }, { once: true });
+
+    resetPlayBtn();
+    modal.show();
 }
 
 async function startMicFlow() {
