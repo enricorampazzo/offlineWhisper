@@ -61,16 +61,14 @@ async function loadTranscriberModel(onProgress, modelName) {
     return transcriber;
 }
 
-async function transcribe(audioData, onProgress, modelName, onChunk, language = null) {
+async function transcribe(audioData, onProgress, modelName, language = null) {
     let model = await loadTranscriberModel(onProgress, modelName);
     const result = await model(audioData, {
         chunk_length_s: 30,
         stride_length_s: 5,
         return_timestamps: true,
         task: 'transcribe',
-        forced_decoder_ids: null,
-        language,
-        chunk_callback: onChunk,
+        ...(language ? { language } : {}),
     });
     return toSRT(result.chunks);
 }

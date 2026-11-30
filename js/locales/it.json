@@ -16,7 +16,8 @@
     "downloading_model": "Download del modello di trascrizione in corso...",
     "transcribing_progress": "Trascrizione in corso...",
     "downloading_llm": "Download del modello IA in corso...",
-    "offline_ready": "Ho scaricato tutto il necessario — puoi andare offline.",
+    "offline_ready": "Tutti i modelli scaricati — puoi andare offline.",
+    "offline_ready_transcription": "Modello di trascrizione pronto — puoi trascrivere offline. L'estrazione di attività con l'IA richiede un download aggiuntivo al primo utilizzo.",
     "loading_model": "Caricamento di {{model}}, attendere prego...",
     "switching_model": "Passaggio a un modello più piccolo ({{model}}), attendere prego...",
     "no_model_error": "Purtroppo nessun modello di trascrizione può essere caricato su questo dispositivo, che ha memoria insufficiente.",
@@ -46,8 +47,6 @@
     "mic_or_divider": "oppure seleziona un file",
     "mic_review_label": "Registrazione completata. Cosa vuoi fare?",
     "audio_language_label": "Lingua audio",
-    "audio_language_autodetect": "Rilevamento automatico",
-    "audio_language_tooltip": "L'IA può rilevare automaticamente la lingua dell'audio, ma potrebbe non riuscirci su registrazioni brevi o rumorose. Impostare la lingua esplicitamente garantisce risultati più accurati.",
     "mic_play_btn": "Riproduci",
     "mic_pause_btn": "Pausa",
     "mic_transcribe_btn": "Trascrivi",
@@ -56,5 +55,6 @@
     "mic_permission_title": "Accesso al microfono richiesto",
     "mic_permission_body": "Per registrare è necessario l'accesso al microfono. Consenti l'accesso quando richiesto dal browser.",
     "mic_permission_ok": "OK",
-    "mic_permission_retry": "Riprova"
+    "mic_permission_retry": "Riprova",
+    "select_language_toast": "Seleziona una lingua audio prima di trascrivere."
 }

@@ -16,7 +16,8 @@
     "downloading_model": "Downloading transcription model...",
     "transcribing_progress": "Transcribing...",
     "downloading_llm": "Downloading AI model...",
-    "offline_ready": "I downloaded all I needed — feel free to go offline.",
+    "offline_ready": "All models downloaded — feel free to go offline.",
+    "offline_ready_transcription": "Transcription model ready — you can transcribe offline. AI task extraction requires a one-time download when first used.",
     "loading_model": "Loading {{model}}, please wait...",
     "switching_model": "Switching to a smaller model ({{model}}), please wait...",
     "no_model_error": "Unfortunately, there's no transcription model that can be loaded on this device, as it is memory constrained.",
@@ -46,8 +47,6 @@
     "mic_or_divider": "or select a file",
     "mic_review_label": "Recording complete. What would you like to do?",
     "audio_language_label": "Audio language",
-    "audio_language_autodetect": "Auto-detect",
-    "audio_language_tooltip": "AI can detect the audio language automatically, but may fail on short or noisy recordings. Setting the language explicitly gives more accurate results.",
     "mic_play_btn": "Play",
     "mic_pause_btn": "Pause",
     "mic_transcribe_btn": "Transcribe",
@@ -56,5 +55,6 @@
     "mic_permission_title": "Microphone access required",
     "mic_permission_body": "Recording requires microphone access. Please allow it when prompted by your browser.",
     "mic_permission_ok": "OK",
-    "mic_permission_retry": "Try Again"
+    "mic_permission_retry": "Try Again",
+    "select_language_toast": "Please select an audio language before transcribing."
 }

@@ -2,8 +2,8 @@ import { loadTranscriberModel, unloadTranscriberModel, isModelCached, transcribe
 import { recordAudio, stopRecording } from './mic.js';
 import { srtToPlainText } from './srt-utils.js';
 import { downloadICS } from './ics-utils.js';
-import { loadLLMModelWithFallback, getLLMModelToLoad, isLLMModelCached, query, LLM_MODEL_LOADING_STATE_KEY } from './llm.js';
-import { fileTypeFromBlob } from 'https://esm.sh/file-type@19';
+import { loadLLMModelWithFallback, getLLMModelToLoad, isLLMModelCached, query, LLM_MODEL_LOADING_STATE_KEY, LLM_MODEL_LAST_SUCCESS_KEY } from './llm.js';
+import { fileTypeFromBlob } from './lib/file-type/file-type.js';
 import { t, changeLanguage, currentLanguage } from './i18n.js';
 import { WHISPER_LANGUAGES } from './whisper-languages.js';
 
@@ -35,17 +35,6 @@ function applyTranslations() {
         }
     });
     document.getElementById('language-select').value = currentLanguage();
-
-    document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
-        const text = t(el.dataset.i18nTooltip);
-        el.setAttribute('title', text);
-        const existing = bootstrap.Tooltip.getInstance(el);
-        if (existing) {
-            existing.setContent({ '.tooltip-inner': text });
-        } else {
-            new bootstrap.Tooltip(el);
-        }
-    });
 }
 
 async function extractTasks() {
@@ -85,6 +74,7 @@ async function extractTasks() {
         progressBar.classList.remove('progress-bar-animated');
         progressWrapper.classList.add('d-none');
         llmLoading.classList.add('d-none');
+        updateOfflineReadyMessage();
 
         const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short', hour12: false });
         const deviceLost = deviceLostRace();
@@ -142,41 +132,98 @@ async function extractTasks() {
     }
 }
 
+function initSearchableSelect(id) {
+    const hidden = document.getElementById(id);
+    const input = document.getElementById(id + '-input');
+    const list = document.getElementById(id + '-list');
+
+    function getItems() {
+        return Array.from(list.querySelectorAll('li'));
+    }
+
+    function filterList(q) {
+        const lower = q.toLowerCase();
+        let visible = 0;
+        getItems().forEach(li => {
+            const match = !lower || li.textContent.toLowerCase().includes(lower);
+            li.classList.toggle('d-none', !match);
+            if (match) visible++;
+        });
+        list.classList.toggle('d-none', visible === 0);
+    }
+
+    let savedLabel = '';
+
+    input.addEventListener('focus', () => {
+        savedLabel = input.value;
+        input.value = '';
+        filterList('');
+    });
+    input.addEventListener('input', () => filterList(input.value));
+    input.addEventListener('blur', () => {
+        setTimeout(() => {
+            list.classList.add('d-none');
+            if (input.value === '') input.value = savedLabel;
+        }, 150);
+    });
+
+    list.addEventListener('mousedown', (e) => {
+        const li = e.target.closest('li');
+        if (!li) return;
+        hidden.value = li.dataset.value;
+        input.value = li.textContent;
+        savedLabel = li.textContent;
+        list.classList.add('d-none');
+        hidden.dispatchEvent(new Event('change'));
+    });
+
+    hidden.addEventListener('change', () => {
+        const li = getItems().find(li => li.dataset.value === hidden.value);
+        if (li) input.value = li.textContent;
+    });
+}
+
 function populateLanguageSelect(id) {
-    const select = document.getElementById(id);
-    const preserved = select.options.length > 0 ? select.value : null;
+    const hidden = document.getElementById(id);
+    const list = document.getElementById(id + '-list');
+    const input = document.getElementById(id + '-input');
+    const preserved = hidden.value;
 
-    select.innerHTML = '';
-
-    const autoOpt = document.createElement('option');
-    autoOpt.value = '';
-    autoOpt.textContent = t('audio_language_autodetect');
-    select.appendChild(autoOpt);
+    list.innerHTML = '';
 
     const locale = currentLanguage();
     const displayNames = new Intl.DisplayNames([locale], { type: 'language' });
 
-    let matched = false;
-    WHISPER_LANGUAGES.forEach(({ code, name }) => {
-        const opt = document.createElement('option');
-        opt.value = code;
+    const localeLang = WHISPER_LANGUAGES.find(({ code }) => code === locale);
+    const orderedLangs = localeLang
+        ? [localeLang, ...WHISPER_LANGUAGES.filter(({ code }) => code !== locale)]
+        : WHISPER_LANGUAGES;
+
+    orderedLangs.forEach(({ code, name }) => {
+        const li = document.createElement('li');
+        li.dataset.value = code;
         try {
             const localized = displayNames.of(code);
-            opt.textContent = (localized && localized !== code) ? localized : name;
+            li.textContent = (localized && localized !== code) ? localized : name;
         } catch {
-            opt.textContent = name;
+            li.textContent = name;
         }
-        select.appendChild(opt);
-        if (code === locale) matched = true;
+        li.className = 'combobox-option';
+        list.appendChild(li);
     });
 
-    select.value = preserved ?? (matched ? locale : '');
+    const newValue = preserved;
+    hidden.value = newValue;
+    if (input) {
+        const selectedLi = Array.from(list.querySelectorAll('li')).find(li => li.dataset.value === newValue);
+        input.value = selectedLi ? selectedLi.textContent : '';
+    }
 }
 
 function repopulateLanguageSelects() {
     ['file-language-select', 'mic-language-select'].forEach(id => {
-        const select = document.getElementById(id);
-        if (select && select.options.length > 0) populateLanguageSelect(id);
+        const list = document.getElementById(id + '-list');
+        if (list && list.children.length > 0) populateLanguageSelect(id);
     });
 }
 
@@ -185,11 +232,23 @@ function showFilePicker(webgpuAvailable) {
 
     populateLanguageSelect('file-language-select');
     populateLanguageSelect('mic-language-select');
+    initSearchableSelect('file-language-select');
+    initSearchableSelect('mic-language-select');
 
     const fileSelect = document.getElementById('file-language-select');
     const micSelect = document.getElementById('mic-language-select');
-    fileSelect.addEventListener('change', () => { micSelect.value = fileSelect.value; });
-    micSelect.addEventListener('change', () => { fileSelect.value = micSelect.value; });
+    fileSelect.addEventListener('change', () => {
+        if (micSelect.value !== fileSelect.value) {
+            micSelect.value = fileSelect.value;
+            micSelect.dispatchEvent(new Event('change'));
+        }
+    });
+    micSelect.addEventListener('change', () => {
+        if (fileSelect.value !== micSelect.value) {
+            fileSelect.value = micSelect.value;
+            fileSelect.dispatchEvent(new Event('change'));
+        }
+    });
 
     document.getElementById('mic-btn').addEventListener('click', () => {
         if (document.getElementById('mic-btn').classList.contains('btn-danger')) {
@@ -199,18 +258,41 @@ function showFilePicker(webgpuAvailable) {
         }
     });
 
-    document.getElementById('audio-file').addEventListener('change', (e) => {
-        const hasFile = e.target.files.length > 0;
-        document.getElementById('transcribe-btn').classList.toggle('d-none', !hasFile);
+    const transcribeBtn = document.getElementById('transcribe-btn');
+
+    function updateTranscribeBtn() {
+        const hasFile = document.getElementById('audio-file').files.length > 0;
+        transcribeBtn.classList.toggle('d-none', !hasFile);
+    }
+
+    document.getElementById('audio-file').addEventListener('change', () => {
+        updateTranscribeBtn();
         document.getElementById('download-btn').classList.add('d-none');
         document.getElementById('extract-tasks-section').classList.add('d-none');
     });
 
-    document.getElementById('transcribe-btn').addEventListener('click', inspect);
+    fileSelect.addEventListener('change', () => updateTranscribeBtn());
+
+    transcribeBtn.addEventListener('click', inspect);
 
     if (webgpuAvailable) {
         document.getElementById('extract-tasks-btn').addEventListener('click', extractTasks);
     }
+}
+
+async function updateOfflineReadyMessage() {
+    const span = document.querySelector('#offline-ready [data-i18n]');
+    if (!span) return;
+    const llmModel = await getLLMModelToLoad();
+    const llmCached = !llmModel || await isLLMModelCached(llmModel);
+    const key = llmCached ? 'offline_ready' : 'offline_ready_transcription';
+    span.setAttribute('data-i18n', key);
+    span.textContent = t(key);
+}
+
+function showLanguageToast() {
+    const toast = new bootstrap.Toast(document.getElementById('language-toast'), { delay: 4000 });
+    toast.show();
 }
 
 async function inspect() {
@@ -218,6 +300,8 @@ async function inspect() {
     if (!file) return;
 
     const language = document.getElementById('file-language-select').value || null;
+    if (!language) { showLanguageToast(); return; }
+
     const type = await fileTypeFromBlob(file);
 
     if (type?.mime.startsWith('video/')) {
@@ -233,7 +317,7 @@ async function extractAudioTrack(file, language = null) {
     transcribeBtn.textContent = t('extracting_audio');
 
     const { FFmpeg } = await import('./lib/ffmpeg/index.js');
-    const { fetchFile } = await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
+    const { fetchFile } = await import('./lib/ffmpeg-utils/index.js');
 
     const ffmpeg = new FFmpeg();
     await ffmpeg.load({
@@ -253,6 +337,7 @@ async function extractAudioTrack(file, language = null) {
 }
 
 async function onTranscribe(file, language = null) {
+    document.getElementById('download-btn').classList.add('d-none');
     if (!file) {
         file = document.getElementById('audio-file').files[0];
     }
@@ -286,17 +371,6 @@ async function onTranscribe(file, language = null) {
         return getAudioDuration(url);
     }
 
-    function onChunk(totalDuration) {
-        return ({ chunks }) => {
-            if (!totalDuration || !chunks?.length) return;
-            const processed = chunks[chunks.length - 1]?.timestamp?.[1] ?? 0;
-            const pct = Math.min(100, Math.round((processed / totalDuration) * 100));
-            progressBar.style.width = `${pct}%`;
-            progressBar.textContent = `${pct}%`;
-            progressBar.setAttribute('aria-valuenow', pct);
-        };
-    }
-
     function hideTranscriptionProgress() {
         progressBar.classList.remove('progress-bar-animated');
         progressWrapper.classList.add('d-none');
@@ -307,7 +381,7 @@ async function onTranscribe(file, language = null) {
         const deviceLost = deviceLostRace();
         try {
             return await Promise.race([
-                transcribe(url, null, undefined, onChunk(duration), language),
+                transcribe(url, null, undefined, language),
                 deviceLost.promise,
             ]);
         } finally {
@@ -440,6 +514,7 @@ function showMicReview(file) {
 
     document.getElementById('mic-transcribe-btn').addEventListener('click', async () => {
         const language = document.getElementById('mic-language-select').value || null;
+        if (!language) { showLanguageToast(); return; }
         dismissReview();
         setMicBtnProcessing();
         try {
@@ -541,6 +616,7 @@ async function setup() {
     document.getElementById('model-loading').classList.add('d-none');
     document.getElementById('model-download').classList.add('d-none');
     document.getElementById('offline-ready').classList.remove('d-none');
+    updateOfflineReadyMessage();
 
     const minimize = (el) => {
         el.classList.add('d-none');
@@ -601,6 +677,8 @@ function init() {
     document.getElementById('reset-model-btn').addEventListener('click', () => {
         localStorage.removeItem(MODEL_LOADING_STATE_KEY);
         localStorage.removeItem(LLM_MODEL_LOADING_STATE_KEY)
+        localStorage.removeItem(MODEL_LAST_SUCCESS_KEY)
+        localStorage.removeItem(LLM_MODEL_LAST_SUCCESS_KEY)
     });
 
     document.getElementById('language-select').addEventListener('change', async (e) => {
