@@ -302,6 +302,8 @@ async function inspect() {
     const language = document.getElementById('file-language-select').value || null;
     if (!language) { showLanguageToast(); return; }
 
+    document.getElementById('mic-btn').disabled = true;
+
     const type = await fileTypeFromBlob(file);
 
     if (type?.mime.startsWith('video/')) {
@@ -336,6 +338,44 @@ async function extractAudioTrack(file, language = null) {
     await onTranscribe(mp3File, language);
 }
 
+function getAudioDuration(url) {
+    return new Promise(resolve => {
+        const audio = new Audio(url);
+        audio.addEventListener('loadedmetadata', () => resolve(audio.duration));
+        audio.addEventListener('error', () => resolve(null));
+    });
+}
+
+function showTranscriptionProgress(url) {
+    const progressBar = document.getElementById('download-progress-bar');
+    document.getElementById('download-label').textContent = t('transcribing_progress');
+    progressBar.style.width = '100%';
+    progressBar.textContent = '';
+    progressBar.setAttribute('aria-valuenow', 100);
+    progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+    document.getElementById('model-download').classList.remove('d-none');
+    return getAudioDuration(url);
+}
+
+function hideTranscriptionProgress() {
+    const progressBar = document.getElementById('download-progress-bar');
+    progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+    document.getElementById('model-download').classList.add('d-none');
+}
+
+async function runTranscription(url, language) {
+    await showTranscriptionProgress(url);
+    const deviceLost = deviceLostRace();
+    try {
+        return await Promise.race([
+            transcribe(url, null, undefined, language),
+            deviceLost.promise,
+        ]);
+    } finally {
+        deviceLost.cleanup();
+    }
+}
+
 async function onTranscribe(file, language = null) {
     document.getElementById('download-btn').classList.add('d-none');
     if (!file) {
@@ -349,50 +389,10 @@ async function onTranscribe(file, language = null) {
     transcribeBtn.disabled = true;
     transcribeBtn.textContent = t('transcribing');
 
-    const progressWrapper = document.getElementById('model-download');
-    const progressBar = document.getElementById('download-progress-bar');
-
-    function getAudioDuration(url) {
-        return new Promise(resolve => {
-            const audio = new Audio(url);
-            audio.addEventListener('loadedmetadata', () => resolve(audio.duration));
-            audio.addEventListener('error', () => resolve(null));
-        });
-    }
-
-    function showTranscriptionProgress(url) {
-        document.getElementById('download-label').textContent = t('transcribing_progress');
-        progressBar.style.width = '0%';
-        progressBar.textContent = '0%';
-        progressBar.setAttribute('aria-valuenow', 0);
-        progressBar.classList.add('progress-bar-animated');
-        progressWrapper.classList.remove('d-none');
-
-        return getAudioDuration(url);
-    }
-
-    function hideTranscriptionProgress() {
-        progressBar.classList.remove('progress-bar-animated');
-        progressWrapper.classList.add('d-none');
-    }
-
-    async function runTranscription(url) {
-        const duration = await showTranscriptionProgress(url);
-        const deviceLost = deviceLostRace();
-        try {
-            return await Promise.race([
-                transcribe(url, null, undefined, language),
-                deviceLost.promise,
-            ]);
-        } finally {
-            deviceLost.cleanup();
-        }
-    }
-
     let srt;
     const blobUrl = URL.createObjectURL(file);
     try {
-        srt = await runTranscription(blobUrl);
+        srt = await runTranscription(blobUrl, language);
     } catch (err) {
         if (!isDeviceLostError(err)) throw err;
 
@@ -408,10 +408,13 @@ async function onTranscribe(file, language = null) {
         await loadModelWithFallback(nextModel);
         document.getElementById('model-loading').classList.add('d-none');
 
-        srt = await runTranscription(blobUrl);
+        srt = await runTranscription(blobUrl, language);
     } finally {
         hideTranscriptionProgress();
         URL.revokeObjectURL(blobUrl);
+        transcribeBtn.disabled = false;
+        transcribeBtn.textContent = t('transcribe_btn');
+        document.getElementById('mic-btn').disabled = false;
     }
 
     const blob = new Blob([srt], { type: 'text/plain' });
@@ -423,9 +426,6 @@ async function onTranscribe(file, language = null) {
     downloadBtn.href = url;
     downloadBtn.download = filename;
     downloadBtn.classList.remove('d-none');
-
-    transcribeBtn.disabled = false;
-    transcribeBtn.textContent = t('transcribe_btn');
 
     if (webgpuAvailable) {
         const modelToCheck = await getLLMModelToLoad();
@@ -665,6 +665,7 @@ async function setup() {
 }
 
 function init() {
+    window.addEventListener('beforeunload', () => localStorage.removeItem(MODEL_LOADING_STATE_KEY));
     applyTranslations();
     setup();
 
