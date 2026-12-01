@@ -44,7 +44,6 @@
     "mic_btn_start": "Registra dal microfono",
     "mic_btn_stop": "Interrompi registrazione",
     "mic_btn_processing": "Elaborazione...",
-    "mic_or_divider": "oppure seleziona un file",
     "mic_review_label": "Registrazione completata. Cosa vuoi fare?",
     "audio_language_label": "Lingua audio",
     "mic_play_btn": "Riproduci",
@@ -58,5 +57,9 @@
     "mic_permission_retry": "Riprova",
     "select_language_toast": "Seleziona una lingua audio prima di trascrivere.",
     "live_transcription_label": "Trascrizione in tempo reale",
-    "mic_review_title": "Registrazione pronta"
+    "tab_file": "File",
+    "tab_mic": "Microfono",
+    "mic_device_label": "Microfono selezionato:",
+    "mic_default_device": "Microfono (autorizzazione non ancora concessa)",
+    "transcriber_model_loaded": "Modello usato per la trascrizione"
 }

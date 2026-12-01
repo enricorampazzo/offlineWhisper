@@ -44,7 +44,6 @@
     "mic_btn_start": "Record from microphone",
     "mic_btn_stop": "Stop recording",
     "mic_btn_processing": "Processing...",
-    "mic_or_divider": "or select a file",
     "mic_review_label": "Recording complete. What would you like to do?",
     "audio_language_label": "Audio language",
     "mic_play_btn": "Play",
@@ -58,5 +57,9 @@
     "mic_permission_retry": "Try Again",
     "select_language_toast": "Please select an audio language before transcribing.",
     "live_transcription_label": "Live transcription",
-    "mic_review_title": "Recording ready"
+    "tab_file": "File",
+    "tab_mic": "Microphone",
+    "mic_device_label": "Microphone device:",
+    "mic_default_device": "Microphone (no permission granted yet)",
+    "transcriber_model_loaded": "Transcriber model loaded"
 }

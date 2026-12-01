@@ -44,7 +44,6 @@
     "mic_btn_start": "Εγγραφή από μικρόφωνο",
     "mic_btn_stop": "Διακοπή εγγραφής",
     "mic_btn_processing": "Επεξεργασία...",
-    "mic_or_divider": "ή επιλέξτε αρχείο",
     "mic_review_label": "Η εγγραφή ολοκληρώθηκε. Τι θέλετε να κάνετε;",
     "audio_language_label": "Γλώσσα ήχου",
     "mic_play_btn": "Αναπαραγωγή",
@@ -58,5 +57,9 @@
     "mic_permission_retry": "Δοκιμάστε ξανά",
     "select_language_toast": "Επιλέξτε γλώσσα ήχου πριν από τη μεταγραφή.",
     "live_transcription_label": "Ζωντανή μεταγραφή",
-    "mic_review_title": "Εγγραφή έτοιμη"
+    "tab_file": "Αρχείο",
+    "tab_mic": "Μικρόφωνο",
+    "mic_device_label": "Συσκευή μικροφώνου:",
+    "mic_default_device": "Μικρόφωνο (δεν έχει δοθεί άδεια ακόμη)",
+    "transcriber_model_loaded": "Το μοντέλο μεταγραφής φορτώθηκε"
 }

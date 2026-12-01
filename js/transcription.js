@@ -47,7 +47,10 @@ async function loadTranscriberModel(onProgress, modelName) {
         modelName,
         {
             device,
-            dtype: 'q4',
+            dtype: {
+                encoder_model: "q4",
+                decoder_model_merged: "q4"
+            },
             progress_callback: (progress) => {
                 updateProgressBar(progress);
                 if (typeof onProgress === 'function') {
@@ -58,6 +61,7 @@ async function loadTranscriberModel(onProgress, modelName) {
     );
 
     transcriber.device = device;
+    transcriber.modelName = modelName
     localStorage.setItem(MODEL_LAST_SUCCESS_KEY, modelName);
     return transcriber;
 }

@@ -76,7 +76,7 @@ async function extractTasks() {
         progressBar.classList.remove('progress-bar-animated');
         progressWrapper.classList.add('d-none');
         llmLoading.classList.add('d-none');
-        updateOfflineReadyMessage();
+        await updateOfflineReadyMessage();
 
         const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short', hour12: false });
         const deviceLost = deviceLostRace();
@@ -228,14 +228,21 @@ function repopulateLanguageSelects() {
         if (list && list.children.length > 0) populateLanguageSelect(id);
     });
 }
+function updateTranscribeBtn() {
+    const hasFile = document.getElementById('audio-file').files.length > 0;
+    document.getElementById('transcribe-btn').classList.toggle('d-none', !hasFile);
+}
 
-function showFilePicker(webgpuAvailable) {
+function afterTranscriberLoaded(model) {
     document.getElementById('file-picker').classList.remove('d-none');
+    document.getElementById("settings-model-name").innerText = t("transcriber_model_loaded") + ": " + model.modelName
 
     populateLanguageSelect('file-language-select');
     populateLanguageSelect('mic-language-select');
     initSearchableSelect('file-language-select');
     initSearchableSelect('mic-language-select');
+    updateMicDeviceLabel();
+    navigator.mediaDevices?.addEventListener('devicechange', updateMicDeviceLabel);
 
     const fileSelect = document.getElementById('file-language-select');
     const micSelect = document.getElementById('mic-language-select');
@@ -260,13 +267,6 @@ function showFilePicker(webgpuAvailable) {
         }
     });
 
-    const transcribeBtn = document.getElementById('transcribe-btn');
-
-    function updateTranscribeBtn() {
-        const hasFile = document.getElementById('audio-file').files.length > 0;
-        transcribeBtn.classList.toggle('d-none', !hasFile);
-    }
-
     document.getElementById('audio-file').addEventListener('change', () => {
         updateTranscribeBtn();
         document.getElementById('download-btn').classList.add('d-none');
@@ -276,9 +276,10 @@ function showFilePicker(webgpuAvailable) {
 
     fileSelect.addEventListener('change', () => updateTranscribeBtn());
 
-    transcribeBtn.addEventListener('click', inspect);
+    document.getElementById('transcribe-btn').addEventListener('click', inspect);
+    webgpuAvailable = model.device === 'webgpu';
 
-    if (webgpuAvailable) {
+    if (model.device === "webgpu") {
         document.getElementById('extract-tasks-btn').addEventListener('click', extractTasks);
     }
 }
@@ -428,6 +429,7 @@ async function onTranscribe(file, language = null) {
         document.getElementById('model-loading').classList.remove('d-none');
         await loadModelWithFallback(nextModel);
         document.getElementById('model-loading').classList.add('d-none');
+        document.getElementById("reset-model-btn").removeAttribute("disabled")
 
         srt = await runTranscription(blobUrl, language, updateTranscriptionProgress);
     } finally {
@@ -503,7 +505,8 @@ function stopRecordingTimer() {
 }
 
 function showMicReview(file) {
-    const modal = new bootstrap.Modal(document.getElementById('mic-review'));
+    document.getElementById('mic-btn-section').classList.add('d-none');
+    document.getElementById('mic-review-section').classList.remove('d-none');
 
     const audio = new Audio(URL.createObjectURL(file));
     const playBtn = document.getElementById('mic-play-btn');
@@ -515,7 +518,8 @@ function showMicReview(file) {
     function dismissReview() {
         audio.pause();
         URL.revokeObjectURL(audio.src);
-        modal.hide();
+        document.getElementById('mic-review-section').classList.add('d-none');
+        document.getElementById('mic-btn-section').classList.remove('d-none');
         resetPlayBtn();
         hideLiveTranscription();
         setMicBtnReady();
@@ -560,7 +564,18 @@ function showMicReview(file) {
     }, { once: true });
 
     resetPlayBtn();
-    modal.show();
+}
+
+async function updateMicDeviceLabel() {
+    const el = document.getElementById('mic-device-name');
+    if (!el) return;
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const granted = devices.find(d => d.kind === 'audioinput' && d.label);
+        el.textContent = granted ? granted.label : t('mic_default_device');
+    } catch {
+        el.textContent = t('mic_default_device');
+    }
 }
 
 async function startMicFlow() {
@@ -568,6 +583,7 @@ async function startMicFlow() {
         await recordAudio({
             onStop: (blob) => {
                 stopRecordingTimer();
+                updateMicDeviceLabel();
                 const file = new File([blob], 'recording.webm', { type: blob.type });
                 showMicReview(file);
             }
@@ -584,7 +600,7 @@ async function startMicFlow() {
     }
 }
 
-const LOAD_TIMEOUT_MS = 60_000;
+const LOAD_TIMEOUT_MS = 120_000;
 
 async function loadModelWithFallback(modelName) {
     const timeout = new Promise((_, reject) =>
@@ -684,8 +700,7 @@ async function setup() {
     }
     notice.classList.remove('d-none');
 
-    webgpuAvailable = model.device === 'webgpu';
-    showFilePicker(webgpuAvailable);
+    afterTranscriberLoaded(model);
 }
 
 function init() {
@@ -699,11 +714,13 @@ function init() {
         });
     });
 
-    document.getElementById('reset-model-btn').addEventListener('click', () => {
+    let resetTranscriberModelSelectionBtn = document.getElementById('reset-model-btn');
+    resetTranscriberModelSelectionBtn.addEventListener('click', () => {
         localStorage.removeItem(MODEL_LOADING_STATE_KEY);
         localStorage.removeItem(LLM_MODEL_LOADING_STATE_KEY)
         localStorage.removeItem(MODEL_LAST_SUCCESS_KEY)
         localStorage.removeItem(LLM_MODEL_LAST_SUCCESS_KEY)
+        window.location.reload()
     });
 
     document.getElementById('language-select').addEventListener('change', async (e) => {
