@@ -1,7 +1,6 @@
-import { pipeline, env } from '/js/lib/huggingface_transformers/transformers.min.js';
+import { pipeline, env, WhisperTextStreamer, TextStreamer } from '/js/lib/huggingface_transformers/transformers.min.js';
 import { supportsWebGPU } from './device-utils.js';
 import { toSRT } from './srt-utils.js';
-import {WhisperTextStreamer} from "./lib/huggingface_transformers/transformers.js";
 
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
@@ -9,11 +8,11 @@ env.useBrowserCache = true;
 const isLowMemoryDevice = navigator.deviceMemory !== undefined
     ? navigator.deviceMemory <= 4
     : /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const MODELS = ['onnx-community/whisper-large-v3-ONNX', 'onnx-community/whisper-medium-ONNX',
+//
+const MODELS = ['onnx-community/cohere-transcribe-03-2026-ONNX',
     'onnx-community/whisper-small', 'onnx-community/whisper-tiny']
 const MODEL_LOADING_STATE_KEY = "MODEL_BEING_LOADED";
 const MODEL_LAST_SUCCESS_KEY = "MODEL_LAST_SUCCESS";
-const MODEL_ID = isLowMemoryDevice ? 'onnx-community/whisper-medium-ONNX' : 'onnx-community/whisper-large-v3-ONNX';
 
 let transcriber = null;
 
@@ -68,16 +67,28 @@ async function loadTranscriberModel(onProgress, modelName) {
 
 async function transcribe(audioData, onTranscriptionProgress, language = null) {
     let model = await loadTranscriberModel();
-    let streamer = new WhisperTextStreamer(model.tokenizer, {skip_prompt: true, callback_function: onTranscriptionProgress})
-    const result = await model(audioData, {
+    const isWhisper = model.modelName?.toLowerCase().includes('whisper');
+    const streamerOpts = { skip_prompt: true, callback_function: onTranscriptionProgress };
+    let streamer = isWhisper
+        ? new WhisperTextStreamer(model.tokenizer, streamerOpts)
+        : new TextStreamer(model.tokenizer, streamerOpts);
+    const whisperKwargs = isWhisper ? {
         chunk_length_s: 30,
         stride_length_s: 5,
         return_timestamps: true,
         task: 'transcribe',
+    } : {
+        max_new_tokens: 1024,  // Cohere splits audio into ~35s chunks; 1024 is generous headroom
+    };
+    const result = await model(audioData, {
+        ...whisperKwargs,
         streamer,
         ...(language ? { language } : {}),
     });
-    return toSRT(result.chunks);
+    if (result.chunks) {
+        return toSRT(result.chunks.filter((c) => c !== undefined));
+    }
+    return result.text ?? '';
 }
 
 async function isModelCached(modelId) {
@@ -110,4 +121,4 @@ async function unloadTranscriberModel() {
     transcriber = null;
 }
 
-export { loadTranscriberModel, unloadTranscriberModel, transcribe, isModelCached, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY };
+export { loadTranscriberModel, unloadTranscriberModel, transcribe, isModelCached, getModelToLoad, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY };

@@ -7,14 +7,14 @@ function formatSRTTime(seconds) {
 }
 
 function toSRT(chunks) {
-    return chunks
-        .filter(chunk => chunk.timestamp[0] !== null)
+
+    return chunks !== undefined ? chunks.filter(chunk => chunk.timestamp[0] !== null)
         .map((chunk, i) => {
             const start = formatSRTTime(chunk.timestamp[0]);
             const end = formatSRTTime(chunk.timestamp[1] ?? chunk.timestamp[0] + 2);
             return `${i + 1}\n${start} --> ${end}\n${chunk.text.trim()}\n`;
-        })
-        .join('\n');
+        }).join('\n') : ""
+
 }
 
 function srtToPlainText(srt) {

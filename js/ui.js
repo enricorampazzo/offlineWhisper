@@ -1,4 +1,4 @@
-import { loadTranscriberModel, unloadTranscriberModel, isModelCached, transcribe, getModelToLoad, MODEL_ID, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY } from './transcription.js';
+import { loadTranscriberModel, unloadTranscriberModel, isModelCached, transcribe, getModelToLoad, MODEL_LOADING_STATE_KEY, MODEL_LAST_SUCCESS_KEY } from './transcription.js';
 import { recordAudio, stopRecording } from './mic.js';
 import { srtToPlainText } from './srt-utils.js';
 import { downloadICS } from './ics-utils.js';
@@ -656,7 +656,7 @@ async function setup() {
     document.getElementById('model-loading').classList.add('d-none');
     document.getElementById('model-download').classList.add('d-none');
     document.getElementById('offline-ready').classList.remove('d-none');
-    updateOfflineReadyMessage();
+    await updateOfflineReadyMessage();
 
     const minimize = (el) => {
         el.classList.add('d-none');
