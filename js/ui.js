@@ -704,7 +704,6 @@ async function setup() {
 }
 
 function init() {
-    window.addEventListener('beforeunload', () => localStorage.removeItem(MODEL_LOADING_STATE_KEY));
     applyTranslations();
     setup();
 
