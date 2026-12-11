@@ -6,11 +6,11 @@ env.allowRemoteModels = true;
 env.useBrowserCache = true;
 
 const isLowMemoryDevice = navigator.deviceMemory !== undefined
-    ? navigator.deviceMemory <= 4
+    ? navigator.deviceMemory <= 3
     : /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 //
-const MODELS = ['onnx-community/cohere-transcribe-03-2026-ONNX',
-    'onnx-community/whisper-small', 'onnx-community/whisper-tiny']
+const MODELS = ['onnx-community/whisper-large-v3-ONNX', 'onnx-community/cohere-transcribe-03-2026-ONNX','rjwittams/cohere-transcribe-2-nano-onnx-q4',
+    'onnx-community/whisper-medium', 'onnx-community/whisper-small', 'onnx-community/whisper-tiny']
 const MODEL_LOADING_STATE_KEY = "MODEL_BEING_LOADED";
 const MODEL_LAST_SUCCESS_KEY = "MODEL_LAST_SUCCESS";
 
